@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#02040a">
+<title>Космическая капсула — Расчёт конструкции</title>
+<style>
+    :root {
+        --bg-space: #02040a;
+        --glass-bg: rgba(10, 16, 30, 0.56);
+        --glass-border: rgba(255, 255, 255, 0.14);
+        --glass-border-soft: rgba(255, 255, 255, 0.08);
+        --accent: #7dd3fc;
+        --accent-glow: rgba(125, 211, 252, 0.28);
+        --silver: #cbd5e1;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --ok: #34d399;
+        --warn: #fbbf24;
+        --err: #f87171;
+    }
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    }
+
+    html, body {
+        width: 100%;
+        min-height: 100%;
+        min-height: 100dvh;
+        background-color: var(--bg-space);
+        color: var(--text);
+        overflow-x: hidden;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* ===== КОСМИЧЕСКИЙ ФОН СО ЗВЁЗДАМИ ===== */
+    #starfield {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 0;
+        pointer-events: none;
+        background: radial-gradient(ellipse at 50% 20%, #0b1328 0%, #030612 55%, #010206 100%);
+    }
+
+    /* ===== ВЕКТОРНАЯ КАПСУЛА НА ФОНЕ ===== */
+    .capsule-scene {
+        position: fixed;
+        top: calc(env(safe-area-inset-top, 0px) + 42px);
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(76vw, 340px);
+        height: min(42vh, 320px);
+        z-index: 1;
+        pointer-events: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0.92;
+        filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.75));
+    }
+
+    .capsule-float {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        animation: capsuleFloat 9s ease-in-out infinite;
+        will-change: transform;
+    }
+
+    .capsule-svg {
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+    }
+
+    @keyframes capsuleFloat {
+        0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
+        25% { transform: translateY(-7px) rotate(-1.8deg) scale(1.01); }
+        50% { transform: translateY(-11px) rotate(0deg) scale(1.015); }
+        75% { transform: translateY(-5px) rotate(1.8deg) scale(1.01); }
+    }
+
+    /* ===== ОСНОВНОЙ КОНТЕЙНЕР ===== */
+    .app {
+        position: relative;
+        z-index: 10;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px calc(env(safe-area-inset-bottom, 0px) + 16px);
+        gap: 10px;
+    }
+
+    /* ===== ШАПКА ===== */
+    .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        background: var(--glass-bg);
+        backdrop-filter: blur(18px) saturate(135%);
+        -webkit-backdrop-filter: blur(18px) saturate(135%);
+        border: 1px solid var(--glass-border);
+        padding: 10px 14px;
+        border-radius: 18px;
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .brand h1 {
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 1px;
+        color: #fff;
+        text-shadow: 0 0 12px rgba(125, 211, 252, 0.35);
+    }
+
+    .brand p {
+        font-size: 9px;
+        color: var(--accent);
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+        margin-top: 2px;
+    }
+
+    .status-pill {
+        font-size: 10px;
+        font-weight: 700;
+        padding: 6px 11px;
+        border-radius: 999px;
+        background: rgba(52, 211, 153, 0.16);
+        color: var(--ok);
+        border: 1px solid rgba(52, 211, 153, 0.35);
+        transition: 0.25s ease;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        white-space: nowrap;
+    }
+
+    .status-pill.error {
+        background: rgba(248, 113, 113, 0.22);
+        color: var(--err);
+        border-color: rgba(248, 113, 113, 0.55);
+        box-shadow: 0 0 14px rgba(248, 113, 113, 0.25);
+    }
+
+    .status-pill.warn {
+        background: rgba(251, 191, 36, 0.2);
+        color: var(--warn);
+        border-color: rgba(251, 191, 36, 0.5);
+    }
+
+    /* Пространство, чтобы капсула сверху хорошо просматривалась */
+    .spacer {
+        height: 17vh;
+        min-height: 85px;
+        max-height: 175px;
+        pointer-events: none;
+    }
+
+    /* ===== СТЕКЛЯННАЯ ПАНЕЛЬ ===== */
+    .glass-card {
+        background: var(--glass-bg);
+        backdrop-filter: blur(24px) saturate(140%);
+        -webkit-backdrop-filter: blur(24px) saturate(140%);
+        border: 1px solid var(--glass-border);
+        border-radius: 22px;
+        padding: 12px;
+        box-shadow:
+            0 20px 50px rgba(0, 0, 0, 0.65),
+            inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    /* ===== ВКЛАДКИ ===== */
+    .tabs {
+        display: flex;
+        gap: 5px;
+        margin-bottom: 10px;
+    }
+
+    .tab-btn {
+        flex: 1;
+        padding: 8px 3px;
+        border-radius: 12px;
+        border: 1px solid var(--glass-border-soft);
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: transform 0.15s ease, background 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+    }
+
+    .tab-btn:active {
+        transform: scale(0.94);
+        background: rgba(125, 211, 252, 0.2);
+    }
+
+    .tab-btn.active {
+        background: rgba(125, 211, 252, 0.16);
+        color: #fff;
+        border-color: rgba(125, 211, 252, 0.55);
+        box-shadow: 0 0 14px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    .tab-content {
+        display: none;
+        flex-direction: column;
+        gap: 7px;
+    }
+
+    .tab-content.active {
+        display: flex;
+    }
+
+    /* ===== ПОЛЯ ВВОДА ===== */
+    .input-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        background: rgba(255, 255, 255, 0.045);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        padding: 7px 11px;
+        border-radius: 13px;
+        transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+
+    .input-row:focus-within {
+        border-color: var(--accent);
+        background: rgba(125, 211, 252, 0.08);
+        box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    .input-row label {
+        font-size: 12px;
+        color: var(--silver);
+        line-height: 1.25;
+    }
+
+    .input-wrap {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-shrink: 0;
+    }
+
+    .input-wrap input,
+    .input-wrap select {
+        background: rgba(2, 6, 16, 0.68);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 700;
+        width: 68px;
+        padding: 5px 7px;
+        border-radius: 9px;
+        text-align: right;
+        outline: none;
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .input-wrap select {
+        width: 136px;
+        text-align: left;
+        font-size: 12px;
+        padding: 6px 6px;
+    }
+
+    .input-wrap input:focus,
+    .input-wrap select:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 8px var(--accent-glow);
+    }
+
+    .unit {
+        font-size: 10px;
+        color: var(--accent);
+        min-width: 22px;
+        font-weight: 600;
+    }
+
+    .hint-note {
+        font-size: 10px;
+        color: var(--muted);
+        line-height: 1.4;
+        padding: 2px 2px 0;
+    }
+
+    /* ===== РЕЗУЛЬТАТЫ ===== */
+    .results-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+        margin-top: 10px;
+    }
+
+    .res-box {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        border-radius: 13px;
+        padding: 7px 9px;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .res-label {
+        font-size: 8px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.7px;
+    }
+
+    .res-val {
+        font-size: 14px;
+        font-weight: 800;
+        margin-top: 2px;
+        color: #fff;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .res-val.green { color: var(--ok); }
+    .res-val.cyan { color: var(--accent); }
+    .res-val.warn { color: var(--warn); }
+    .res-val.red { color: var(--err); }
+
+    /* ===== ДИАГРАММА ===== */
+    .chart-wrap {
+        height: 92px;
+        margin-top: 8px;
+        position: relative;
+    }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<!-- Космический фон -->
+<canvas id="starfield"></canvas>
+
+<!-- Векторная графическая капсула (технический 3D-стиль) -->
+<div class="capsule-scene" aria-hidden="true">
+    <div class="capsule-float">
+        <svg class="capsule-svg" viewBox="0 0 420 420" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <radialGradient id="aura" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22"/>
+                    <stop offset="55%" stop-color="#1e3a8a" stop-opacity="0.08"/>
+                    <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+                </radialGradient>
+                <linearGradient id="hullMetal" x1="15%" y1="10%" x2="85%" y2="90%">
+                    <stop offset="0%" stop-color="#ffffff"/>
+                    <stop offset="35%" stop-color="#dbe4ee"/>
+                    <stop offset="68%" stop-color="#8b99ad"/>
+                    <stop offset="100%" stop-color="#475569"/>
+                </linearGradient>
+                <linearGradient id="hullShade" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.35"/>
+                    <stop offset="42%" stop-color="#cbd5e1" stop-opacity="0.08"/>
+                    <stop offset="78%" stop-color="#0f172a" stop-opacity="0.55"/>
+                    <stop offset="100%" stop-color="#020617" stop-opacity="0.78"/>
+                </linearGradient>
+                <linearGradient id="darkCap" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#475569"/>
+                    <stop offset="50%" stop-color="#1e293b"/>
+                    <stop offset="100%" stop-color="#090d16"/>
+                </linearGradient>
+                <linearGradient id="redStripe" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#ef4444"/>
+                    <stop offset="50%" stop-color="#b91c1c"/>
+                    <stop offset="100%" stop-color="#450a0a"/>
+                </linearGradient>
+                <linearGradient id="heatShield" x1="20%" y1="0%" x2="80%" y2="100%">
+                    <stop offset="0%" stop-color="#334155"/>
+                    <stop offset="40%" stop-color="#0f172a"/>
+                    <stop offset="100%" stop-color="#020409"/>
+                </linearGradient>
+                <linearGradient id="bronzeRim" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#f59e0b"/>
+                    <stop offset="45%" stop-color="#92400e"/>
+                    <stop offset="100%" stop-color="#3b1d06"/>
+                </linearGradient>
+                <linearGradient id="windowGlass" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#38bdf8"/>
+                    <stop offset="30%" stop-color="#0c4a6e"/>
+                    <stop offset="100%" stop-color="#020617"/>
+                </linearGradient>
+                <linearGradient id="rimLight" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+                    <stop offset="50%" stop-color="#7dd3fc" stop-opacity="0.45"/>
+                    <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+                </linearGradient>
+            </defs>
+
+            <circle cx="210" cy="210" r="190" fill="url(#aura)"/>
+            <path d="M 36 245 A 185 165 0 0 1 376 132" fill="none" stroke="#38bdf8" stroke-width="1" stroke-dasharray="4 8" opacity="0.32"/>
+            <path d="M 58 278 A 162 146 0 0 0 364 286" fill="none" stroke="#cbd5e1" stroke-width="0.8" stroke-dasharray="2 6" opacity="0.2"/>
+
+            <g transform="rotate(29 210 210)">
+                <ellipse cx="210" cy="318" rx="126" ry="34" fill="#000000" opacity="0.45"/>
+                <path d="M 84 286 C 84 312, 138 332, 210 332 C 282 332, 336 312, 336 286 L 328 268 C 314 286, 266 296, 210 296 C 154 296, 106 286, 92 268 Z"
+                      fill="url(#heatShield)" stroke="#475569" stroke-width="1.2"/>
+                <g stroke="#1e293b" stroke-width="1.4" opacity="0.85">
+                    <line x1="122" y1="292" x2="116" y2="319"/>
+                    <line x1="158" y1="300" x2="154" y2="328"/>
+                    <line x1="210" y1="303" x2="210" y2="332"/>
+                    <line x1="262" y1="300" x2="266" y2="328"/>
+                    <line x1="298" y1="292" x2="304" y2="319"/>
+                </g>
+                <path d="M 95 283 C 112 304, 158 316, 210 316 C 262 316, 308 304, 325 283"
+                      fill="none" stroke="url(#bronzeRim)" stroke-width="7" stroke-linecap="round"/>
+                <ellipse cx="210" cy="310" rx="96" ry="21" fill="#060911" stroke="#78350f" stroke-width="1.5" opacity="0.92"/>
+                <path d="M 134 308 Q 172 296 210 308 Q 248 320 286 308" fill="none" stroke="#b45309" stroke-width="1.2" opacity="0.55"/>
+
+                <path d="M 168 98 L 252 98 L 326 270 C 308 288, 263 298, 210 298 C 157 298, 112 288, 94 270 Z"
+                      fill="url(#hullMetal)" stroke="#94a3b8" stroke-width="1.2"/>
+                <path d="M 168 98 L 252 98 L 326 270 C 308 288, 263 298, 210 298 C 157 298, 112 288, 94 270 Z"
+                      fill="url(#hullShade)"/>
+                <path d="M 169 100 L 97 268" stroke="url(#rimLight)" stroke-width="2.6" stroke-linecap="round"/>
+
+                <g stroke="#64748b" stroke-width="1" opacity="0.65" fill="none">
+                    <path d="M 144 166 C 180 176, 240 176, 276 166"/>
+                    <path d="M 128 214 C 172 226, 248 226, 292 214"/>
+                    <path d="M 110 256 C 160 270, 260 270, 310 256"/>
+                    <line x1="210" y1="100" x2="210" y2="296"/>
+                    <line x1="186" y1="102" x2="142" y2="282"/>
+                    <line x1="234" y1="102" x2="278" y2="282"/>
+                </g>
+
+                <g fill="#475569" opacity="0.8">
+                    <circle cx="175" cy="128" r="1.6"/>
+                    <circle cx="245" cy="128" r="1.6"/>
+                    <circle cx="154" cy="186" r="1.6"/>
+                    <circle cx="266" cy="186" r="1.6"/>
+                    <circle cx="132" cy="242" r="1.7"/>
+                    <circle cx="288" cy="242" r="1.7"/>
+                    <circle cx="196" cy="214" r="1.5"/>
+                    <circle cx="224" cy="214" r="1.5"/>
+                </g>
+
+                <path d="M 158 126 C 186 136, 234 136, 262 126 L 268 141 C 238 151, 182 151, 152 141 Z"
+                      fill="url(#redStripe)" opacity="0.92"/>
+
+                <rect x="177" y="152" width="16" height="8" rx="2" fill="#1e293b" stroke="#64748b" stroke-width="0.8"/>
+                <rect x="227" y="152" width="16" height="8" rx="2" fill="#1e293b" stroke="#64748b" stroke-width="0.8"/>
+                <rect x="202" y="244" width="16" height="10" rx="2" fill="#0f172a" stroke="#64748b" stroke-width="0.8"/>
+                <rect x="152" y="238" width="11" height="7" rx="1.5" fill="#0f172a"/>
+                <rect x="257" y="238" width="11" height="7" rx="1.5" fill="#0f172a"/>
+
+                <g>
+                    <path d="M 150 170 L 180 175 L 170 202 L 137 196 Z"
+                          fill="#0f172a" stroke="#94a3b8" stroke-width="2.4" stroke-linejoin="round"/>
+                    <path d="M 151 173 L 176 177 L 167 199 L 141 194 Z"
+                          fill="url(#windowGlass)" opacity="0.92"/>
+                    <path d="M 150 174 L 162 195" stroke="#bae6fd" stroke-width="1.4" opacity="0.7"/>
+
+                    <path d="M 270 170 L 240 175 L 250 202 L 283 196 Z"
+                          fill="#0f172a" stroke="#64748b" stroke-width="2.4" stroke-linejoin="round"/>
+                    <path d="M 269 173 L 244 177 L 253 199 L 279 194 Z"
+                          fill="url(#windowGlass)" opacity="0.8"/>
+                    <path d="M 267 175 L 256 195" stroke="#bae6fd" stroke-width="1.2" opacity="0.55"/>
+                </g>
+
+                <path d="M 172 82 C 178 66, 242 66, 248 82 L 252 99 C 232 105, 188 105, 168 99 Z"
+                      fill="url(#darkCap)" stroke="#64748b" stroke-width="1.1"/>
+                <ellipse cx="210" cy="77" rx="33" ry="8" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
+                <ellipse cx="210" cy="77" rx="19" ry="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="0.9" opacity="0.85"/>
+
+                <line x1="186" y1="71" x2="181" y2="54" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round"/>
+                <circle cx="181" cy="53" r="2.2" fill="#7dd3fc"/>
+                <line x1="236" y1="71" x2="241" y2="58" stroke="#94a3b8" stroke-width="1.2" stroke-linecap="round"/>
+                <circle cx="241" cy="57" r="1.8" fill="#cbd5e1"/>
+            </g>
+        </svg>
+    </div>
+</div>
+
+<!-- ===== ИНТЕРФЕЙС ===== -->
+<div class="app">
+    <div class="header">
+        <div class="brand">
+            <h1>КОСМИЧЕСКАЯ КАПСУЛА</h1>
+            <p>Расчёт конструкции</p>
+        </div>
+        <div id="status-pill" class="status-pill">✓ Норма</div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="glass-card">
+        <div class="tabs">
+            <button type="button" class="tab-btn active" data-tab="0">Корпус</button>
+            <button type="button" class="tab-btn" data-tab="1">ТЗП</button>
+            <button type="button" class="tab-btn" data-tab="2">Системы</button>
+            <button type="button" class="tab-btn" data-tab="3">Экономика</button>
+        </div>
+
+        <!-- Вкладка 0: Корпус -->
+        <div class="tab-content active" data-content="0">
+            <div class="input-row">
+                <label>Материал корпуса</label>
+                <div class="input-wrap">
+                    <select id="material">
+                        <option value="2700|1500|300|#e2e8f0">Алюминий (300 МПа)</option>
+                        <option value="4500|4500|900|#94a3b8">Титан (900 МПа)</option>
+                        <option value="1600|8000|600|#334155">Углепластик (600 МПа)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="input-row">
+                <label>Радиус корпуса</label>
+                <div class="input-wrap">
+                    <input type="number" id="radius" value="0.45" step="0.05" min="0.2" max="2" inputmode="decimal">
+                    <span class="unit">м</span>
+                </div>
+            </div>
+            <div class="input-row">
+                <label>Высота корпуса</label>
+                <div class="input-wrap">
+                    <input type="number" id="height" value="1.00" step="0.05" min="0.4" max="3" inputmode="decimal">
+                    <span class="unit">м</span>
+                </div>
+            </div>
+            <div class="input-row">
+                <label>Толщина стенки</label>
+                <div class="input-wrap">
+                    <input type="number" id="thickness" value="1.5" step="0.5" min="0.5" max="10" inputmode="decimal">
+                    <span class="unit">мм</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Вкладка 1: ТЗП -->
+        <div class="tab-content" data-content="1">
+            <div class="input-row">
+                <label>Толщина ТЗП</label>
+                <div class="input-wrap">
+                    <input type="number" id="tps_thick" value="20" step="5" min="0" max="200" inputmode="numeric">
+                    <span class="unit">мм</span>
+                </div>
+            </div>
+            <div class="input-row">
+                <label>Плотность ТЗП</label>
+                <div class="input-wrap">
+                    <input type="number" id="tps_density" value="1400" step="50" min="200" max="3000" inputmode="numeric">
+                    <span class="unit">кг/м³</span>
+                </div>
+            </div>
+            <p class="hint-note">
+                ТЗП устанавливается на нижнее днище — оно принимает основной нагрев при спуске.
+            </p>
+        </div>
+
+        <!-- Вкладка 2: Системы -->
+        <div class="tab-content" data-content="2">
+            <div class="input-row">
+                <label>Масса АКБ</label>
+                <div class="input-wrap">
+                    <input type="number" id="batt_mass" value="4" step="1" min="0" max="50" inputmode="numeric">
+                    <span class="unit">кг</span>
+                </div>
+            </div>
+            <div class="input-row">
+                <label>Макс. перегрузка</label>
+                <div class="input-wrap">
+                    <input type="number" id="n_max" value="6" step="0.5" min="1" max="100" inputmode="decimal">
+                    <span class="unit">g</span>
+                </div>
+            </div>
+            <p class="hint-note">
+                Запас прочности рассчитывается по кольцевому напряжению в стенке корпуса.
+            </p>
+        </div>
+
+        <!-- Вкладка 3: Экономика -->
+        <div class="tab-content" data-content="3">
+            <div class="input-row">
+                <label>Стоимость испытаний</label>
+                <div class="input-wrap">
+                    <input type="number" id="test_cost" value="800000" step="50000" min="0" inputmode="numeric">
+                    <span class="unit">₽</span>
+                </div>
+            </div>
+            <p class="hint-note">
+                Учитывается стоимость материалов корпуса, ТЗП, АКБ и сборки.
+            </p>
+        </div>
+
+        <!-- Блок результатов -->
+        <div class="results-grid">
+            <div class="res-box">
+                <div class="res-label">Общая масса</div>
+                <div class="res-val cyan" id="res_total_mass">0 кг</div>
+            </div>
+            <div class="res-box">
+                <div class="res-label">Масса ТЗП</div>
+                <div class="res-val" id="res_tps">0 кг</div>
+            </div>
+            <div class="res-box">
+                <div class="res-label">Энергия АКБ</div>
+                <div class="res-val" id="res_energy">0 Вт·ч</div>
+            </div>
+            <div class="res-box">
+                <div class="res-label">Запас прочности</div>
+                <div class="res-val" id="res_strength">0</div>
+            </div>
+            <div class="res-box">
+                <div class="res-label">Материалы</div>
+                <div class="res-val" id="res_cost">0 ₽</div>
+            </div>
+            <div class="res-box">
+                <div class="res-label">Окупаемость</div>
+                <div class="res-val green" id="res_roi">0×</div>
+            </div>
+        </div>
+
+        <div class="chart-wrap">
+            <canvas id="massChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+// ======================================================
+// 1. КОСМИЧЕСКИЙ ФОН СО ЗВЁЗДАМИ (CANVAS)
+// ======================================================
+(function initStarfield() {
+    const canvas = document.getElementById('starfield');
+    const ctx = canvas.getContext('2d');
+    let width, height, dpr;
+    let stars = [];
+
+    function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        createStars();
+    }
+
+    function createStars() {
+        const count = Math.min(260, Math.max(120, Math.floor((width * height) / 5200)));
+        stars = [];
+        for (let i = 0; i < count; i++) {
+            stars.push({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: Math.random() * 1.35 + 0.35,
+                vx: (Math.random() - 0.5) * 0.12,
+                vy: (Math.random() - 0.5) * 0.12 - 0.03,
+                alpha: Math.random() * 0.65 + 0.25,
+                phase: Math.random() * Math.PI * 2,
+                twinkleSpeed: 0.008 + Math.random() * 0.018
+            });
+        }
+    }
+
+    function animateStars() {
+        ctx.clearRect(0, 0, width, height);
+
+        for (let i = 0; i < stars.length; i++) {
+            const s = stars[i];
+            s.x += s.vx;
+            s.y += s.vy;
+            s.phase += s.twinkleSpeed;
+
+            if (s.x < -2) s.x = width + 2;
+            if (s.x > width + 2) s.x = -2;
+            if (s.y < -2) s.y = height + 2;
+            if (s.y > height + 2) s.y = -2;
+
+            const twinkle = 0.72 + 0.28 * Math.sin(s.phase);
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, ' + (s.alpha * twinkle).toFixed(3) + ')';
+            ctx.fill();
+
+            if (s.r > 1.05) {
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r * 2.4, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(125, 211, 252, ' + (0.08 * twinkle).toFixed(3) + ')';
+                ctx.fill();
+            }
+        }
+        requestAnimationFrame(animateStars);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+    animateStars();
+})();
+
+// ======================================================
+// 2. ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК
+// ======================================================
+document.querySelectorAll('.tab-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        const index = btn.getAttribute('data-tab');
+        document.querySelectorAll('.tab-content').forEach(function (el) {
+            el.classList.toggle('active', el.getAttribute('data-content') === index);
+        });
+        document.querySelectorAll('.tab-btn').forEach(function (b) {
+            b.classList.remove('active');
+        });
+        btn.classList.add('active');
+    });
+});
+
+// ======================================================
+// 3. ДИАГРАММА РАСПРЕДЕЛЕНИЯ МАССЫ
+// ======================================================
+const chartEl = document.getElementById('massChart');
+const ctx = chartEl.getContext('2d');
+let massChart = null;
+
+function initChart() {
+    if (typeof Chart === 'undefined' || massChart) return;
+
+    Chart.defaults.color = '#cbd5e1';
+    Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+
+    massChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Корпус', 'ТЗП', 'АКБ'],
+            datasets: [{
+                data: [1, 1, 1],
+                backgroundColor: ['#38bdf8', '#f97316', '#eab308'],
+                borderColor: 'rgba(255,255,255,0.08)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 200 },
+            cutout: '72%',
+            plugins: {
+                legend: {
+                    position: 'right',
+                    labels: {
+                        color: '#cbd5e1',
+                        font: { size: 9 },
+                        boxWidth: 9,
+                        padding: 8
+                    }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(10, 16, 30, 0.92)',
+                    titleColor: '#f8fafc',
+                    bodyColor: '#cbd5e1',
+                    borderColor: 'rgba(125, 211, 252, 0.35)',
+                    borderWidth: 1
+                }
+            }
+        }
+    });
+}
+
+// ======================================================
+// 4. ИНЖЕНЕРНЫЕ РАСЧЁТЫ
+// ======================================================
+function num(id, fallback) {
+    const el = document.getElementById(id);
+    if (!el) return fallback;
+    const raw = String(el.value).replace(',', '.').trim();
+    const v = parseFloat(raw);
+    return isFinite(v) ? v : fallback;
+}
+
+function calculate() {
+    // --- Корпус ---
+    const r = Math.max(0.05, num('radius', 0.45));
+    const h = Math.max(0.05, num('height', 1.0));
+    const t = Math.max(0.0001, num('thickness', 1.5) / 1000);
+
+    const materialEl = document.getElementById('material');
+    const matVal = materialEl.value.split('|');
+    const density = parseFloat(matVal[0]) || 2700;
+    const priceMat = parseFloat(matVal[1]) || 1500;
+    const sigmaMPa = parseFloat(matVal[2]) || 300;
+
+    const areaBody = 2 * Math.PI * r * h + Math.PI * r * r;
+    const massBody = areaBody * t * density;
+
+    // --- ТЗП ---
+    const tpsThick = Math.max(0, num('tps_thick', 20) / 1000);
+    const tpsDensity = Math.max(100, num('tps_density', 1400));
+    const tpsPrice = 3000;
+    const areaShield = Math.PI * r * r;
+    const massTPS = areaShield * tpsThick * tpsDensity;
+
+    // --- Системы ---
+    const battMass = Math.max(0, num('batt_mass', 4));
+    const battEnergy = 150; // Вт·ч/кг
+    const energyStored = battMass * battEnergy;
+
+    // --- Прочность ---
+    const nMax = Math.max(0.1, num('n_max', 6));
+    const totalMass = massBody + massTPS + battMass;
+
+    const force = nMax * 9.81 * totalMass;
+    const sigmaPa = force / (2 * Math.PI * r * t);
+    const sigmaMPaCalc = sigmaPa / 1e6;
+    const margin = sigmaMPaCalc > 0 ? sigmaMPa / sigmaMPaCalc : 999;
+
+    // --- Экономика ---
+    const testCost = Math.max(0, num('test_cost', 800000));
+    const costBody = massBody * priceMat;
+    const costTPS = massTPS * tpsPrice;
+    const costBatt = battMass * 2000;
+    const assemblyCost = 500;
+
+    const totalCost = costBody + costTPS + costBatt + assemblyCost;
+    const savings = Math.max(0, testCost - totalCost);
+    const roi = savings / Math.max(1, totalCost);
+
+    // --- Вывод результатов ---
+    document.getElementById('res_total_mass').textContent = totalMass.toFixed(1) + ' кг';
+    document.getElementById('res_tps').textContent = massTPS.toFixed(1) + ' кг';
+    document.getElementById('res_energy').textContent = Math.round(energyStored) + ' Вт·ч';
+    document.getElementById('res_strength').textContent = margin.toFixed(2);
+    document.getElementById('res_cost').textContent = Math.round(totalCost).toLocaleString('ru-RU') + ' ₽';
+    document.getElementById('res_roi').textContent = Math.round(roi).toLocaleString('ru-RU') + '×';
+
+    // Цвет индикатора запаса прочности
+    const elStrength = document.getElementById('res_strength');
+    if (margin >= 1.5) {
+        elStrength.className = 'res-val green';
+    } else if (margin >= 1.0) {
+        elStrength.className = 'res-val warn';
+    } else {
+        elStrength.className = 'res-val red';
+    }
+
+    // Статус-индикатор
+    const pill = document.getElementById('status-pill');
+    let status = '✓ Норма';
+    let cls = 'status-pill';
+
+    if (totalMass > 50) {
+        status = '⚠ Перегруз';
+        cls = 'status-pill error';
+    } else if (margin < 1.0) {
+        status = '⚠ Прочность';
+        cls = 'status-pill error';
+    } else if (margin < 1.5) {
+        status = '⚠ Прочность';
+        cls = 'status-pill warn';
+    }
+
+    pill.textContent = status;
+    pill.className = cls;
+
+    // Обновление диаграммы
+    if (massChart) {
+        massChart.data.datasets[0].data = [
+            +massBody.toFixed(2),
+            +massTPS.toFixed(2),
+            +battMass.toFixed(2)
+        ];
+        massChart.update('none');
+    }
+}
+
+// ======================================================
+// 5. ОБРАБОТЧИКИ И ЗАПУСК
+// ======================================================
+function bindEvents() {
+    const ids = ['material', 'radius', 'height', 'thickness', 'tps_thick', 'tps_density', 'batt_mass', 'n_max', 'test_cost'];
+    ids.forEach(function (id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', calculate);
+        el.addEventListener('change', calculate);
+    });
+}
+
+function startApp() {
+    initChart();
+    bindEvents();
+    calculate();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startApp);
+} else {
+    startApp();
+}
+
+// Повторный расчёт после полной загрузки Chart.js
+window.addEventListener('load', function () {
+    initChart();
+    calculate();
+});
+</script>
+</body>
+</html>
